@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1"/>
+  <title>Beach Crew Jigsaw</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#0b0f1a">
+  <style>
+    :root{
+      --bg:#0b0f1a;
+      --panel:#0f1729;
+      --ink:#e6edf7;
+      --accent:#6ae7ff;
+      --accent2:#a5ff7a;
+      --danger:#ff6a8e;
+      --shadow:0 10px 30px rgba(0,0,0,.35);
+      --glass:rgba(255,255,255,.05);
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      background: radial-gradient(1200px 600px at 20% -10%, #1e2d4f66, transparent),
+                  radial-gradient(1200px 800px at 120% 10%, #113b5566, transparent),
+                  radial-gradient(900px 600px at 50% 120%, #0f203a66, transparent),
+                  var(--bg);
+      color:var(--ink);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      overflow:hidden;
+    }
+    header{
+      position:fixed;
+      top:12px; left:50%; transform:translateX(-50%);
+      background:linear-gradient(120deg, #1b2a45aa, #0f1b2faa);
+      border:1px solid #3a4b76;
+      backdrop-filter: blur(8px);
+      padding:10px 16px;
+      border-radius:14px;
+      box-shadow:var(--shadow);
+      display:flex; gap:10px; align-items:center;
+      z-index:20;
+    }
+    header h1{
+      font-size:16px; margin:0 6px 0 0; letter-spacing:.5px; font-weight:700;
+      background:linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip:text; background-clip:text; color:transparent;
+      text-shadow:0 0 30px #6ae7ff33;
+    }
+    select,button,.toggle{
+      color:var(--ink);
+      background:var(--glass);
+      border:1px solid #415b8a;
+      padding:8px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      transition:.2s ease;
+      box-shadow: inset 0 0 0 1px #6ae7ff22, var(--shadow);
+      font-weight:600;
+    }
+    button:hover, .toggle:hover, select:hover{ transform: translateY(-1px); }
+    button:active { transform: translateY(0); }
+    .toggle { display:flex; align-items:center; gap:6px; user-select:none; }
+    .dot { width:10px; height:10px; border-radius:50%; background:var(--danger); box-shadow:0 0 12px var(--danger); }
+    .dot.on { background:var(--accent2); box-shadow:0 0 12px var(--accent2); }
+    #container{
+      position:absolute; inset:0;
+      display:grid; grid-template-rows: 1fr 38px; gap:0;
+    }
+    #stageWrap{
+      position:relative; margin-top:70px; margin-bottom:10px;
+      display:flex; align-items:center; justify-content:center;
+    }
+    canvas{ 
+      width: min(96vw, 1400px);
+      height: calc(min(96vw, 1400px) * .625);
+      border-radius:20px;
+      background: #0a1324;
+      border:1px solid #2b3d63;
+      box-shadow: 0 25px 60px rgba(0,0,0,.45), inset 0 0 60px #6ae7ff11;
+      touch-action:none;
+    }
+    #footer{
+      display:flex; justify-content:center; align-items:center; gap:16px;
+      margin-bottom:8px;
+      font-size:13px;
+      opacity:.85;
+    }
+    .pill{
+      background:linear-gradient(90deg,#1e2c4a,#17253f);
+      border:1px solid #31476e;
+      padding:6px 10px; border-radius:999px;
+      display:flex; gap:8px; align-items:center;
+    }
+    .meter{ width:160px; height:8px; background:#23365a; border-radius:99px; overflow:hidden; }
+    .meter > i{ display:block; height:100%; width:0; background:linear-gradient(90deg, var(--accent), var(--accent2)); box-shadow:0 0 12px #6ae7ff77 inset; }
+    #overlay{
+      position:absolute; inset:0; display:none; place-items:center; z-index:30;
+      background: radial-gradient(600px 300px at 50% 50%, #0b1a2ecc, #0b0f1acc);
+    }
+    #overlay .card{
+      text-align:center; padding:28px 28px 22px; background:#101c31; border:1px solid #35507e;
+      border-radius:18px; box-shadow:var(--shadow);
+    }
+    .big{ font-size:22px; font-weight:800; letter-spacing:.6px; margin-bottom:6px; }
+    .small{ opacity:.8; font-size:14px; margin-bottom:14px; }
+    .shine{ position:relative; }
+    .shine::after{
+      content:''; position:absolute; inset:0; background: linear-gradient(120deg, transparent 0%, #ffffff18 40%, transparent 60%);
+      transform: skewX(-20deg) translateX(-120%); animation: shine 2.5s infinite;
+      border-radius:inherit;
+    }
+    @keyframes shine { to { transform: skewX(-20deg) translateX(120%);}}
+    .hidden{ display:none; }
+  </style>
+</head>
+<body>
+  <header class="shine">
+    <h1>Beach Crew Jigsaw</h1>
+    <label>Difficulty
+      <select id="difficulty">
+        <option value="4x3">Easy 4 x 3</option>
+        <option value="6x4" selected>Medium 6 x 4</option>
+        <option value="8x6">Hard 8 x 6</option>
+        <option value="10x7">Insane 10 x 7</option>
+      </select>
+    </label>
+    <button id="newBtn">New Game</button>
+    <button id="rotateBtn" title="Rotate selected (R)">Rotate</button>
+    <button id="peekBtn" title="Show preview (Space)">Peek</button>
+    <label class="toggle" title="Sound on snap">
+      <span class="dot" id="sndDot"></span> Sound
+      <input id="soundToggle" type="checkbox" class="hidden" checked />
+    </label>
+    <button id="fsBtn" title="Fullscreen">Full Screen</button>
+    <div class="pill">Time <strong id="time">00:00</strong></div>
+    <div class="pill">Solved <strong id="count">0</strong></div>
+  </header>
+
+  <div id="container">
+    <div id="stageWrap">
+      <canvas id="stage" width="1280" height="800"></canvas>
+      <div id="overlay">
+        <div class="card">
+          <div class="big">You solved it</div>
+          <div class="small">New game will reshuffle with the same difficulty</div>
+          <button id="againBtn">Play again</button>
+        </div>
+      </div>
+    </div>
+    <div id="footer">
+      <div class="pill">Preview hint is available with the Peek button</div>
+      <div class="pill meter"><i id="progress"></i></div>
+    </div>
+  </div>
+
+  <script>
+  // Register service worker for offline use
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js'));
+  }
+  </script>
+
+  <script>
+  // Utility helpers
+  const lerp = (a,b,t)=>a+(b-a)*t;
+  const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+  const rand = (min,max)=>Math.random()*(max-min)+min;
+  const now = ()=>performance.now();
+
+  // Audio snap
+  const audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+  function snapSound(){
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(320, audioCtx.currentTime);
+    g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.2, audioCtx.currentTime+.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+.15);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+.16);
+  }
+
+  const imgURL = 'assets/photo.jpg';
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d');
+  let W = canvas.width, H = canvas.height;
+
+  const state = {
+    rows: 4, cols: 6,
+    pieces: [], selected: null, offsetX:0, offsetY:0,
+    preview: false, solved:0,
+    startTime: 0, timer: 0,
+    snapping: 18, // px radius
+  };
+
+  const ui = {
+    diff: document.getElementById('difficulty'),
+    newBtn: document.getElementById('newBtn'),
+    rotateBtn: document.getElementById('rotateBtn'),
+    peekBtn: document.getElementById('peekBtn'),
+    fsBtn: document.getElementById('fsBtn'),
+    time: document.getElementById('time'),
+    count: document.getElementById('count'),
+    progress: document.getElementById('progress'),
+    overlay: document.getElementById('overlay'),
+    againBtn: document.getElementById('againBtn'),
+    sndDot: document.getElementById('sndDot'),
+    soundToggle: document.getElementById('soundToggle'),
+  };
+
+  ui.soundToggle.addEventListener('change',()=>{
+    ui.sndDot.classList.toggle('on', ui.soundToggle.checked);
+  });
+  ui.sndDot.classList.add('on');
+
+  function fmtTime(ms){
+    const t = Math.floor(ms/1000);
+    const m = String(Math.floor(t/60)).padStart(2,'0');
+    const s = String(t%60).padStart(2,'0');
+    return `${m}:${s}`;
+  }
+
+  // Responsive sizing
+  function fitCanvas(){
+    const cssW = Math.min(window.innerWidth*0.96, 1400);
+    const cssH = cssW*0.625;
+    canvas.style.width = cssW+'px';
+    canvas.style.height = cssH+'px';
+    // keep internal resolution high for crispness
+    const dpr = Math.min(window.devicePixelRatio||1, 2);
+    W = canvas.width = Math.floor(cssW*dpr);
+    H = canvas.height = Math.floor(cssH*dpr);
+  }
+  window.addEventListener('resize', fitCanvas);
+  fitCanvas();
+
+  // Build jigsaw tabs map so neighbors match
+  function buildTabs(rows, cols){
+    const tabH = [], tabV = [];
+    for(let r=0;r<rows-1;r++){
+      tabH[r] = [];
+      for(let c=0;c<cols;c++) tabH[r][c] = Math.random() < 0.5 ? 1 : -1; // 1 is bump, -1 is hole
+    }
+    for(let r=0;r<rows;r++){
+      tabV[r] = [];
+      for(let c=0;c<cols-1;c++) tabV[r][c] = Math.random() < 0.5 ? 1 : -1;
+    }
+    return {tabH, tabV};
+  }
+
+  // Piece class
+  class Piece{
+    constructor(r,c, sx,sy, sw,sh, gx,gy, gw,gh, tabs){
+      this.r=r; this.c=c;
+      this.sx=sx; this.sy=sy; this.sw=sw; this.sh=sh; // source rect in image
+      this.gx=gx; this.gy=gy; this.gw=gw; this.gh=gh; // goal rect on board
+      this.x = rand(20, W-gw-20);
+      this.y = rand(20, H-gh-20);
+      this.rotation = [0,90,180,270][(Math.random()*4)|0];
+      this.locked = false;
+      this.tabs = tabs; // {top,right,bottom,left} values: 0 border, 1 bump, -1 hole
+      this.hover = false;
+    }
+    draw(ctx, img){
+      const {x,y,gw:pw,gh:ph,rotation, locked, hover} = this;
+      ctx.save();
+      ctx.translate(x+pw/2, y+ph/2);
+      ctx.rotate(rotation * Math.PI/180);
+      ctx.translate(-pw/2, -ph/2);
+
+      // Clip to jigsaw shape then draw subimage
+      ctx.save();
+      drawJigsawPath(ctx, pw, ph, this.tabs);
+      ctx.clip();
+      ctx.drawImage(img, this.sx, this.sy, this.sw, this.sh, 0, 0, pw, ph);
+      ctx.restore();
+
+      // Glow
+      if(hover && !locked){
+        ctx.strokeStyle = 'rgba(106,231,255,0.9)';
+        ctx.lineWidth = 2;
+        drawJigsawPath(ctx, pw, ph, this.tabs);
+        ctx.stroke();
+      }
+      // Locked accent
+      if(locked){
+        ctx.strokeStyle = 'rgba(165,255,122,0.9)';
+        ctx.lineWidth = 2;
+        drawJigsawPath(ctx, pw, ph, this.tabs);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    contains(px,py){
+      // transform point into piece local space considering rotation
+      const cx = this.x + this.gw/2, cy = this.y + this.gh/2;
+      const s = Math.sin(-this.rotation*Math.PI/180);
+      const c = Math.cos(-this.rotation*Math.PI/180);
+      let lx = px - cx, ly = py - cy;
+      const rx = lx*c - ly*s, ry = lx*s + ly*c;
+      const x = rx + this.gw/2, y = ry + this.gh/2;
+      // quick AABB then fine path check
+      if(x<0 || y<0 || x>this.gw || y>this.gh) return false;
+      // rough accept to keep fast
+      return true;
+    }
+    snapCheck(){
+      // Correct rotation must be 0 mod 360
+      const rotOK = (this.rotation % 360 + 360) % 360 === 0;
+      const dx = (this.x - this.gx);
+      const dy = (this.y - this.gy);
+      const dist = Math.hypot(dx,dy);
+      if(rotOK && dist < state.snapping){
+        this.x = this.gx; this.y = this.gy;
+        if(!this.locked){
+          this.locked = true;
+          state.solved++;
+          if(ui.soundToggle.checked) snapSound();
+        }
+        return true;
+      }
+      return false;
+    }
+  }
+
+  function drawJigsawPath(ctx, w,h, tabs){
+    const ts = Math.min(w,h)/4.2; // tab size
+    const r = Math.min(w,h)/16;   // corner radius
+    ctx.beginPath();
+    // helper for a single side with a bump or hole
+    function side(x1,y1, x2,y2, tab, horizontal){
+      const len = horizontal ? (x2-x1) : (y2-y1);
+      const mid = len/2;
+      if(horizontal){
+        ctx.lineTo(x1+r, y1);
+        if(tab!==0){
+          const dir = tab; // 1 bump, -1 hole
+          const k = dir * ts;
+          const m = x1 + mid;
+          ctx.lineTo(m - ts, y1);
+          ctx.bezierCurveTo(m - ts/2, y1, m - ts/3, y1 - k, m, y1 - k);
+          ctx.bezierCurveTo(m + ts/3, y1 - k, m + ts/2, y1, m + ts, y1);
+        }
+        ctx.lineTo(x2 - r, y2);
+      }else{
+        ctx.lineTo(x1, y1+r);
+        if(tab!==0){
+          const dir = tab;
+          const k = dir * ts;
+          const m = y1 + mid;
+          ctx.lineTo(x1, m - ts);
+          ctx.bezierCurveTo(x1, m - ts/2, x1 - k, m - ts/3, x1 - k, m);
+          ctx.bezierCurveTo(x1 - k, m + ts/3, x1, m + ts/2, x1, m + ts);
+        }
+        ctx.lineTo(x2, y2 - r);
+      }
+    }
+    // top
+    ctx.moveTo(0,0);
+    side(0,0, w,0, tabs.top, true);
+    // right
+    side(w,0, w,h, tabs.right, false);
+    // bottom
+    side(w,h, 0,h, tabs.bottom, true);
+    // left
+    side(0,h, 0,0, tabs.left, false);
+    ctx.closePath();
+  }
+
+  let image = new Image();
+  image.src = imgURL;
+  image.onload = ()=>{
+    newGame();
+    requestAnimationFrame(loop);
+  };
+
+  function newGame(){
+    // parse difficulty
+    const [cstr, rstr] = ui.diff.value.split('x');
+    state.cols = parseInt(cstr);
+    state.rows = parseInt(rstr);
+    state.pieces.length = 0;
+    state.solved = 0;
+    ui.count.textContent = '0';
+    ui.progress.style.width = '0%';
+    ui.overlay.style.display = 'none';
+    state.startTime = now();
+
+    const padding = 30;
+    const availW = W - padding*2;
+    const availH = H - padding*2;
+    let pw = Math.floor(availW/state.cols);
+    let ph = Math.floor(availH/state.rows);
+    const boardW = pw*state.cols, boardH = ph*state.rows;
+    const boardX = Math.floor((W-boardW)/2);
+    const boardY = Math.floor((H-boardH)/2);
+
+    // map tabs
+    const {tabH, tabV} = buildTabs(state.rows, state.cols);
+
+    // build pieces
+    for(let r=0;r<state.rows;r++){
+      for(let c=0;c<state.cols;c++){
+        const sx = Math.floor(c*(image.width/state.cols));
+        const sy = Math.floor(r*(image.height/state.rows));
+        const sw = Math.floor(image.width/state.cols);
+        const sh = Math.floor(image.height/state.rows);
+        const gx = boardX + c*pw;
+        const gy = boardY + r*ph;
+        const tabs = {
+          top:    r===0 ? 0 : -tabH[r-1][c],
+          bottom: r===state.rows-1 ? 0 : tabH[r][c],
+          left:   c===0 ? 0 : -tabV[r][c-1],
+          right:  c===state.cols-1 ? 0 : tabV[r][c],
+        };
+        state.pieces.push(new Piece(r,c, sx,sy,sw,sh, gx,gy,pw,ph, tabs));
+      }
+    }
+    // scatter
+    for(const p of state.pieces){
+      p.x = rand(10, W - p.gw - 10);
+      p.y = rand(10, H - p.gh - 10);
+    }
+  }
+
+  // Interaction
+  let pointerId = null;
+  function getPointerPos(e){
+    const rect = canvas.getBoundingClientRect();
+    const dpr = canvas.width / rect.width;
+    return {
+      x:(e.clientX-rect.left)*dpr,
+      y:(e.clientY-rect.top)*dpr
+    };
+  }
+
+  canvas.addEventListener('pointerdown', e=>{
+    pointerId = e.pointerId; canvas.setPointerCapture(pointerId);
+    const {x,y} = getPointerPos(e);
+    // pick topmost piece under pointer
+    for(let i=state.pieces.length-1;i>=0;i--){
+      const p = state.pieces[i];
+      if(p.locked) continue;
+      if(p.contains(x,y)){
+        state.selected = p;
+        state.offsetX = x - p.x;
+        state.offsetY = y - p.y;
+        // move to top
+        state.pieces.splice(i,1);
+        state.pieces.push(p);
+        break;
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', e=>{
+    const {x,y} = getPointerPos(e);
+    // hover glow
+    for(const p of state.pieces) p.hover=false;
+    for(let i=state.pieces.length-1;i>=0;i--){
+      const p = state.pieces[i];
+      if(p.locked) continue;
+      if(p.contains(x,y)){ p.hover=true; break; }
+    }
+    if(!state.selected) return;
+    const p = state.selected;
+    p.x = x - state.offsetX;
+    p.y = y - state.offsetY;
+  });
+
+  function release(){
+    if(!state.selected) return;
+    state.selected.snapCheck();
+    state.selected = null;
+    checkWin();
+  }
+
+  canvas.addEventListener('pointerup', e=>{ release(); });
+  canvas.addEventListener('pointercancel', e=>{ release(); });
+
+  // UI buttons
+  ui.newBtn.addEventListener('click', ()=> newGame());
+  ui.rotateBtn.addEventListener('click', ()=> rotateSelected());
+  ui.peekBtn.addEventListener('click', ()=> togglePreview());
+  ui.fsBtn.addEventListener('click', ()=> toggleFS());
+  ui.againBtn.addEventListener('click', ()=> { ui.overlay.style.display='none'; newGame(); });
+  ui.diff.addEventListener('change', ()=> newGame());
+  window.addEventListener('keydown', e=>{
+    if(e.key==='r' || e.key==='R') rotateSelected();
+    if(e.code==='Space'){ e.preventDefault(); togglePreview(); }
+  });
+
+  function rotateSelected(){
+    if(state.selected && !state.selected.locked){
+      state.selected.rotation = (state.selected.rotation + 90) % 360;
+    }
+  }
+  function togglePreview(){
+    state.preview = !state.preview;
+  }
+  function toggleFS(){
+    if(!document.fullscreenElement) canvas.requestFullscreen().catch(()=>{});
+    else document.exitFullscreen();
+  }
+
+  function drawBackground(){
+    // faint board
+    ctx.save();
+    ctx.globalAlpha = 0.15;
+    const padding=30;
+    const bw = Math.floor((W - padding*2)/state.cols)*state.cols;
+    const bh = Math.floor((H - padding*2)/state.rows)*state.rows;
+    const bx = Math.floor((W-bw)/2);
+    const by = Math.floor((H-bh)/2);
+    ctx.drawImage(image, 0,0,image.width,image.height, bx,by,bw,bh);
+    ctx.restore();
+  }
+
+  function drawPieces(){
+    for(const p of state.pieces) p.draw(ctx, image);
+  }
+
+  function updateTimer(){
+    const t = now() - state.startTime;
+    ui.time.textContent = fmtTime(t);
+    const pct = (state.solved / state.pieces.length) * 100;
+    ui.progress.style.width = pct.toFixed(1)+'%';
+    ui.count.textContent = String(state.solved);
+  }
+
+  function checkWin(){
+    if(state.solved === state.pieces.length){
+      winCelebration();
+      ui.overlay.style.display = 'grid';
+    }
+  }
+
+  // Confetti effect
+  const confetti = [];
+  function winCelebration(){
+    confetti.length = 0;
+    for(let i=0;i<140;i++){
+      confetti.push({
+        x: rand(0,W), y: rand(-H*.2, 0),
+        vx: rand(-.6,.6), vy: rand(1.2,3),
+        r: rand(2,5), a: rand(0,Math.PI*2)
+      });
+    }
+  }
+  function drawConfetti(){
+    if(confetti.length===0) return;
+    ctx.save();
+    for(const c of confetti){
+      c.x += c.vx; c.y += c.vy; c.a += 0.04;
+      if(c.y > H) c.y = -10;
+      ctx.fillStyle = `hsl(${(c.a*120)%360},90%,60%)`;
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function loop(){
+    ctx.clearRect(0,0,W,H);
+    drawBackground();
+    // preview overlay
+    if(state.preview){
+      ctx.save();
+      ctx.globalAlpha = 0.28;
+      ctx.drawImage(image, 0,0,image.width,image.height, 0,0,W,H);
+      ctx.restore();
+    }
+    drawPieces();
+    drawConfetti();
+    updateTimer();
+    requestAnimationFrame(loop);
+  }
+  </script>
+</body>
+</html>
